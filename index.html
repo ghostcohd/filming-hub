@@ -711,6 +711,12 @@
   .cards { align-items: stretch; }
   .script > .readbtn { margin-top: auto; }
   .script .foot { margin-top: 0; }
+  /* script structure labels */
+  .parttag { display: block; margin: 14px 0 4px; font: 700 11px/1 var(--body, inherit); letter-spacing: .08em; text-transform: uppercase; color: #8A6200; }
+  .parttag.part-loop { color: #5B4BB7; }
+  .parttag.part-body { color: #6B6759; }
+  .parttag.part-payoff { color: #1F7A4D; }
+  .parttag.part-cta { color: #9A3B1E; }
 </style>
 </head>
 <body>
@@ -1315,6 +1321,15 @@ function filmBanner(viewer) {
   </div>`;
 }
 
+/* Which part of the script structure a line is (Hook, Loop, Body, Payoff, CTA), when the Script Maker sends it */
+const PART_LABELS = { hook: 'Hook', loop: 'Loop · the tease', body: 'Body', payoff: 'Payoff · loop closed', cta: 'Call to action' };
+function partTag(l, prev) {
+  const key = (x) => String((x && x.part) || '').trim().toLowerCase().replace('call to action', 'cta');
+  const k = key(l);
+  if (k && k === key(prev)) return ''; // one label per section, not per line
+  return PART_LABELS[k] ? `<span class="parttag part-${k}">${PART_LABELS[k]}</span>` : '';
+}
+
 /* ---------- script feedback ---------- */
 function fbList(s) { return (S.data.feedback && S.data.feedback[s.key]) || []; }
 function fbFor(s, name) {
@@ -1531,12 +1546,13 @@ function openScript(i) {
   const myFirst = nameKey(firstName(viewer));
   const myFull = nameKey(viewer);
   const inIt = people.some(isMe);
-  const lines = s.lines.map((l) => {
-    if (!l.speaker) return `<p>${esc(l.say)}</p>`;
+  const lines = s.lines.map((l, i) => {
+    const tag = partTag(l, s.lines[i - 1]);
+    if (!l.speaker) return `${tag}<p>${esc(l.say)}</p>`;
     const raw = nameKey(l.speaker);
     const k = (/\(([^)]+)\)/.exec(raw) || [, raw])[1].trim(); // "VO (Oliver Acton)" -> "oliver acton"
     const mine = viewer && ((k === 'both' || k === 'all') ? inIt : (k === myFull || k === myFirst || k.split(' ')[0] === myFirst));
-    return `<p class="${mine ? 'mine' : 'other'}"><span class="spk">${esc(l.speaker)}${mine ? ' · you' : ''}</span>${esc(l.say)}</p>`;
+    return `${tag}<p class="${mine ? 'mine' : 'other'}"><span class="spk">${esc(l.speaker)}${mine ? ' · you' : ''}</span>${esc(l.say)}</p>`;
   }).join('') || '<p class="muted">No spoken lines in this export.</p>';
 
   const caption = s.caption ? `
@@ -1597,7 +1613,7 @@ function startEdit(i) {
   const s = S.data.scripts[i];
   if (!s) return;
   if (!S.edit || S.edit.key !== s.key) {
-    S.edit = { key: s.key, base: s.base, lines: s.lines.map((l) => ({ speaker: l.speaker || '', say: l.say })), caption: s.caption || '', dirty: false };
+    S.edit = { key: s.key, base: s.base, lines: s.lines.map((l) => ({ speaker: l.speaker || '', say: l.say, part: l.part || '' })), caption: s.caption || '', dirty: false };
   }
   S.showOrig = false;
   openScript(i);
@@ -1641,7 +1657,7 @@ function editorFoot(s) {
 async function saveEdit(revert) {
   const e = S.edit, i = S.popIdx, s = S.data.scripts[i];
   if (!e || !s || s.key !== e.key) return;
-  const lines = revert ? null : e.lines.map((l) => ({ speaker: l.speaker, say: l.say.trim() })).filter((l) => l.say);
+  const lines = revert ? null : e.lines.map((l) => ({ speaker: l.speaker, say: l.say.trim(), ...(l.part ? { part: l.part } : {}) })).filter((l) => l.say);
   if (!revert && !lines.length) return toast('A script needs at least one line', true);
   S.pending = 'edit|' + s.key; openScript(i);
   let r;
