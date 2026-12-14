@@ -1160,7 +1160,7 @@ function renderBar() {
   let meta = '';
   if (S.data && S.data.week === S.week && S.data.source.found) {
     const src = S.data.source;
-    meta = `<span class="weekmeta">Export <b>${src.exportNo || 1}</b>${src.exportedAt ? ' · ' + esc(shortTime(src.exportedAt)) : ''}</span>`;
+    meta = `<span class="weekmeta">Export <b>${src.exportNo || 1}</b></span>`;
   }
   const tabs = tabList().map((t) => `<button role="tab" aria-selected="${t.id === S.tab}" data-act="tab" data-tab="${t.id}">${esc(t.label)}</button>`).join('');
   bar.innerHTML = `
@@ -1256,18 +1256,10 @@ function viewScripts() {
   const byNewest = (a, b) => (b.importedAt || 0) - (a.importedAt || 0);
   const toFilm = list.filter((s) => !isFilmed(s)).sort(byNewest), done = list.filter(isFilmed).sort(byNewest);
   const n = (k) => `${k} script${k === 1 ? '' : 's'}`;
-  // Group by when the scripts came in (each Script Maker export, or a script Zach added), newest first.
-  const batches = [];
-  toFilm.forEach((s) => {
-    const t = s.importedAt || 0, last = batches[batches.length - 1];
-    if (last && last.t === t) last.items.push(s); else batches.push({ t, items: [s] });
-  });
   html += `<section class="day">
       <div class="dayhead"><h2>${esc(S.me.isAdmin && S.who === 'all' ? 'Still to film' : 'Scripts to film')}</h2><span class="label">${n(toFilm.length)}</span></div>
       ${toFilm.length
-        ? batches.map((b, i) => `<div class="batch">
-            <div class="batchhead">${ICON.clock}<span class="when">${b.t ? 'Added ' + esc(importLabel(b.t)) : 'Added earlier'}</span>${i === 0 && batches.length > 1 ? '<span class="newest">Newest</span>' : ''}<span class="count">${n(b.items.length)}</span></div>
-            <div class="cards">${b.items.map((s) => scriptCard(s, viewer)).join('')}</div></div>`).join('')
+        ? `<div class="cards">${toFilm.map((s) => scriptCard(s, viewer)).join('')}</div>`
         : `<div class="panel alldone">${ICON.check}<div><b>All filmed</b><span>Everything for ${esc(d.label)} has been ticked off.</span></div></div>`}
     </section>`;
   if (done.length) {
