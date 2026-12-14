@@ -717,6 +717,11 @@
   .parttag.part-body { color: #6B6759; }
   .parttag.part-payoff { color: #1F7A4D; }
   .parttag.part-cta { color: #9A3B1E; }
+  .showrow { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+  .showrow label { font: 600 13px/1 var(--body); color: var(--muted); }
+  .showpick { position: relative; }
+  .showpick select { appearance: none; -webkit-appearance: none; height: 40px; padding: 0 36px 0 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font: 600 15px/1 var(--body); cursor: pointer; }
+  .showpick::after { content: ''; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
 </style>
 </head>
 <body>
@@ -820,7 +825,7 @@ function toast(msg, isErr) {
 const S = {
   token: '', boot: null, me: null, week: '', data: null, loading: false, req: 0,
   tab: 'scripts', who: 'all', bookAs: '', pending: '', armed: '', armTimer: null, choosing: '',
-  fbEdit: null, viewer: '', popIdx: -1, edit: null, showOrig: false,
+  fbEdit: null, viewer: '', popIdx: -1, edit: null, showOrig: false, show: 'latest',
 };
 
 /* ---------- start ---------- */
@@ -1255,17 +1260,29 @@ function viewScripts() {
   S.viewer = viewer;
   const byNewest = (a, b) => (b.importedAt || 0) - (a.importedAt || 0);
   const toFilm = list.filter((s) => !isFilmed(s)).sort(byNewest), done = list.filter(isFilmed).sort(byNewest);
+  const edited = list.filter((s) => !!s.edit).sort(byNewest);
   const n = (k) => `${k} script${k === 1 ? '' : 's'}`;
-  html += `<section class="day">
-      <div class="dayhead"><h2>${esc(S.me.isAdmin && S.who === 'all' ? 'Still to film' : 'Scripts to film')}</h2><span class="label">${n(toFilm.length)}</span></div>
-      ${toFilm.length
-        ? `<div class="cards">${toFilm.map((s) => scriptCard(s, viewer)).join('')}</div>`
-        : `<div class="panel alldone">${ICON.check}<div><b>All filmed</b><span>Everything for ${esc(d.label)} has been ticked off.</span></div></div>`}
-    </section>`;
-  if (done.length) {
+  if (['latest', 'filmed', 'edited'].indexOf(S.show) < 0) S.show = 'latest';
+  const opt = (v, label, k) => `<option value="${v}" ${S.show === v ? 'selected' : ''}>${label} (${k})</option>`;
+  html += `<div class="showrow"><label for="showsel">Show</label><div class="showpick"><select id="showsel">
+      ${opt('latest', 'Latest added', toFilm.length)}${opt('filmed', 'Filmed', done.length)}${opt('edited', 'Edited', edited.length)}
+    </select></div></div>`;
+  const cards = (arr) => `<div class="cards">${arr.map((s) => scriptCard(s, viewer)).join('')}</div>`;
+  if (S.show === 'filmed') {
     html += `<section class="day filmedsec">
       <div class="dayhead"><h2>Filmed</h2><span class="label">${n(done.length)}</span></div>
-      <div class="cards">${done.map((s) => scriptCard(s, viewer)).join('')}</div>
+      ${done.length ? cards(done) : `<div class="panel empty"><p>Nothing ticked as filmed yet.</p></div>`}
+    </section>`;
+  } else if (S.show === 'edited') {
+    html += `<section class="day">
+      <div class="dayhead"><h2>Edited</h2><span class="label">${n(edited.length)}</span></div>
+      ${edited.length ? cards(edited) : `<div class="panel empty"><p>No scripts have been edited yet.</p></div>`}
+    </section>`;
+  } else {
+    html += `<section class="day">
+      <div class="dayhead"><h2>${esc(S.me.isAdmin && S.who === 'all' ? 'Still to film' : 'Scripts to film')}</h2><span class="label">${n(toFilm.length)}</span></div>
+      ${toFilm.length ? cards(toFilm)
+        : `<div class="panel alldone">${ICON.check}<div><b>All filmed</b><span>Everything for ${esc(d.label)} has been ticked off.</span></div></div>`}
     </section>`;
   }
   return html;
@@ -2602,6 +2619,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'remind-message') { S.remind.message = e.target.value; S.remind.edited = true; }
 });
 document.addEventListener('change', (e) => {
+  if (e.target && e.target.id === 'showsel') { S.show = e.target.value; renderMain(); return; }
   if (e.target && e.target.id === 'add-file') { readAddFile(e.target.files && e.target.files[0]); e.target.value = ''; return; }
   if (e.target && e.target.dataset && e.target.dataset.espk !== undefined && S.edit) {
     const l = S.edit.lines[Number(e.target.dataset.espk)]; if (l) { l.speaker = e.target.value; S.edit.dirty = true; }
